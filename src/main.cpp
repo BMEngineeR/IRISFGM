@@ -22,7 +22,19 @@ int do_qubic(const int argc, char *argv[]) {
   //printf("\nQUBIC %.1f: greedy biclustering (compiled " __DATE__ " " __TIME__
   //       ")\n\n",
   //       VER);
+  /* Reset ALL cross-call global state: inside R the shared library stays
+   * loaded between calls (e.g. RunDiscretization followed by RunBicluster),
+   * so leftovers from a previous run - most importantly the discretization
+   * alphabet counter `sigma` - would corrupt the next run. */
   rows = cols = 0;
+  sigma = 0;
+  arr = NULL;
+  arr_c = NULL;
+  symbols = NULL;
+  genes_n = NULL;
+  conds_n = NULL;
+  sub_genes = NULL;
+  sublist = NULL;
 
   /* get the program options defined in get_options.c */
   if(!get_options(argc, argv))
@@ -47,7 +59,7 @@ int do_qubic(const int argc, char *argv[]) {
     read_discrete(po->FP);
   else {
     read_continuous(po->FP);
-    char stream_nm[LABEL_LEN + 20];
+    char stream_nm[FILEPATH_LEN + 20];
     strcpy(stream_nm, po->FN);
     strcat(stream_nm, ".rules");
     /* formatting rules */
@@ -68,12 +80,12 @@ int do_qubic(const int argc, char *argv[]) {
 
   /*we can do expansion by activate po->IS_SWITCH*/
   if (po->IS_SWITCH) {
-    char dest[LABEL_LEN + 20];
+    char dest[FILEPATH_LEN + 20];
     strcpy(dest, po->BN);
     strcat(dest, ".expansion");
     read_and_solve_blocks(po->FB, dest);
   } else {
-    char stream_nm[LABEL_LEN + 20];
+    char stream_nm[FILEPATH_LEN + 20];
     strcpy(stream_nm, po->FN);
 	if (po->IS_new_discrete || po->IS_rpkm)
       strcat(stream_nm, ".original.chars");
@@ -88,7 +100,7 @@ int do_qubic(const int argc, char *argv[]) {
     if (po->IS_new_discrete || po->IS_rpkm)	{
       return 42; // This magic number will triger another call to main.
     }
-    char dest[LABEL_LEN + 20];
+    char dest[FILEPATH_LEN + 20];
     strcpy(dest, po->FN);
     strcat(dest, ".blocks");
     make_graph(dest);

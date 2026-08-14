@@ -111,6 +111,15 @@ bool get_options(int argc, char *argv[]) {
   int op;
   bool is_valid = TRUE;
 
+  /* getopt keeps global parsing state (optind) between invocations; inside R
+   * the shared library persists across calls (e.g. RunDiscretization then
+   * RunBicluster), so it must be reset or the second call parses nothing and
+   * silently does no work. */
+  optind = 1;
+#if defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
+  optreset = 1;
+#endif
+
   /*set memory for the point which is decleared in struct.h*/
   po = new Prog_options;
   /*Initialize the point*/
@@ -130,9 +139,15 @@ bool get_options(int argc, char *argv[]) {
     /*optarg is set by getopt to point at the value of the option argument, for
      * those options that accept arguments*/
     case 'i':
+      if (strlen(optarg) >= FILEPATH_LEN - 30)
+        errAbort("Input file path is too long (max %d characters)",
+                 FILEPATH_LEN - 30);
       strcpy(po->FN, optarg);
       break;
     case 'b':
+      if (strlen(optarg) >= FILEPATH_LEN - 30)
+        errAbort("Block file path is too long (max %d characters)",
+                 FILEPATH_LEN - 30);
       strcpy(po->BN, optarg);
       break;
     /*atof can convert string to double*/
