@@ -14,7 +14,7 @@ NULL
     bic.number <- length(unique(object@BiCluster@CoCond_cell$Condition))
     Bic <- c()
     Bic.name <- c()
-    for (i in 1:bic.number) {
+    for (i in seq_len(bic.number)) {
         gene.name <- object@BiCluster@CoReg_gene$Gene[object@BiCluster@CoReg_gene$Condition == i]
         cell.name <- object@BiCluster@CoCond_cell$cell_name[object@BiCluster@CoCond_cell$Condition == i]
         tmp.Bic <- tmp.expression[gene.name, cell.name]
@@ -38,22 +38,34 @@ NULL
 #'
 #' @name PlotNetwork
 #' @return It will generate a global network regarding overlapping genes or cells.
-#' @importFrom igraph graph_from_adjacency_matrix
-#' @importFrom ggraph ggraph geom_node_point geom_edge_arc scale_edge_width geom_node_text theme_graph
-#' @import ggplot2
-#' @examples 
+#' @importFrom igraph graph_from_adjacency_matrix layout_in_circle layout_with_fr layout_with_kk layout_on_grid layout_with_mds layout_randomly layout_as_star E V
+#' @examples
 #' data(example_object)
 #' PlotNetwork(example_object,
 #' N.bicluster =c(1:20))
 globalVariables(c("name", "weight", "status","weight"))
-.plotnetwork <- function(object, edge.by = "gene", lay.out = "linear", N.bicluster = c(1:20)) {
+
+# resolve a layout name to node coordinates using igraph's built-in layouts
+.igraphLayout <- function(g, lay.out) {
+    switch(lay.out,
+           linear = ,
+           circle = igraph::layout_in_circle(g),
+           star = igraph::layout_as_star(g),
+           grid = igraph::layout_on_grid(g),
+           mds = igraph::layout_with_mds(g),
+           randomly = igraph::layout_randomly(g),
+           kk = igraph::layout_with_kk(g),
+           igraph::layout_with_fr(g))
+}
+
+.plotnetwork <- function(object, edge.by = "gene", lay.out = "linear", N.bicluster = seq_len(20)) {
     Bic.list <- .separateBic(object)
     Bic.list.select <- Bic.list[N.bicluster]
-    ntwork.adjacency.mtx <- matrix(1:(length(N.bicluster) * length(N.bicluster)),
+    ntwork.adjacency.mtx <- matrix(seq_len((length(N.bicluster) * length(N.bicluster))),
                                    nrow = length(N.bicluster))
     rownames(ntwork.adjacency.mtx) <- colnames(ntwork.adjacency.mtx) <- names(Bic.list.select)
-    for (i in 1:nrow(ntwork.adjacency.mtx)) {
-        for (j in 1:ncol(ntwork.adjacency.mtx)) {
+    for (i in seq_len(nrow(ntwork.adjacency.mtx))) {
+        for (j in seq_len(ncol(ntwork.adjacency.mtx))) {
             tmp.block.1 <- Bic.list.select[[rownames(ntwork.adjacency.mtx)[i]]]
             tmp.block.2 <- Bic.list.select[[colnames(ntwork.adjacency.mtx)[j]]]
             if (edge.by == "gene") {
@@ -75,29 +87,25 @@ globalVariables(c("name", "weight", "status","weight"))
                                              mode = "undirected", 
                                              weighted = TRUE, 
                                              diag = FALSE)
-    label = rownames(ntwork.adjacency.mtx)
-    # degree.node <- degree(edge.list)
-    # layout_df <- create_layout(edge.list, layout = layout)
-    if ( lay.out == "linear"){
-        p <- ggraph(edge.list, layout = lay.out) + 
-            geom_node_point(size = 3, color = "gray50") + 
-            #geom_edge_link(aes(width = weight),alpha = 0.8, color = "orange") +
-            geom_edge_arc(aes(width = weight), alpha = 0.8, color = "orange") + 
-            scale_edge_width(range = c(0.5, 2)) + 
-            geom_node_text(aes(label = label), repel = TRUE) + 
-            labs(edge_width = paste0(edge.by," percentage\n between\n two nodes")) + 
-            theme_void() 
-    } else if( lay.out!= "linear"){
-        p <- ggraph(edge.list, layout = lay.out) + 
-            geom_node_point(size = 3, color = "gray50") + 
-            geom_edge_link(aes(width = weight),alpha = 0.8, color = "orange") +
-            #geom_edge_arc(aes(width = weight), alpha = 0.8, color = "orange") + 
-            scale_edge_width(range = c(0.5, 2)) + 
-            geom_node_text(aes(label = label), repel = TRUE) + 
-            labs(edge_width = paste0(edge.by," percentage\n between\n two nodes")) + 
-            theme_void()
+    w <- igraph::E(edge.list)$weight
+    edge.width <- if (length(w) > 0 && max(w) > min(w)) {
+        0.5 + 1.5 * (w - min(w)) / (max(w) - min(w))
+    } else {
+        rep(1, length(w))
     }
-    print(p)
+    coords <- .igraphLayout(edge.list, lay.out)
+    graphics::plot(edge.list,
+                   layout = coords,
+                   vertex.size = 8,
+                   vertex.color = "gray50",
+                   vertex.frame.color = NA,
+                   vertex.label = rownames(ntwork.adjacency.mtx),
+                   vertex.label.color = "black",
+                   vertex.label.cex = 0.8,
+                   vertex.label.dist = 1.2,
+                   edge.width = edge.width,
+                   edge.color = grDevices::adjustcolor("orange", alpha.f = 0.8),
+                   main = paste0("Bicluster overlap by ", edge.by))
 }
 
 
@@ -168,7 +176,6 @@ setMethod("PlotNetwork", "IRISFGM", .plotnetwork)
 #' @param node.col Should a color name (or color code) for nodes
 #'
 #' @importFrom igraph graph_from_adjacency_matrix degree vertex.attributes edge.attributes vertex.attributes<- edge.attributes<-
-#' @import ggraph
 #' @return It will generate co-expression network based on selected bicluster (can be one or multiple.)
 #' @name PlotModuleNetwork
 #'
@@ -206,22 +213,36 @@ setMethod("PlotNetwork", "IRISFGM", .plotnetwork)
         vertex.attributes(g)$Bicluster <- rep(names(my.list[[2]][1]), length(my.list[[2]][[1]]))
     }
     edge.attributes(g)$status <- ifelse(edge.attributes(g)$weight < 0, "negative", "positive")
-    degree_number <- 10*(degree(g)-min(degree(g))/(max(degree(g)-min(degree(g)))))
-    #degree_number <- degree(g)
-    layout <- create_layout(g, layout = layout)
-    # create color panel
-    p.base <- ggraph(layout)
-    #p.base <- p.base + geom_node_point(aes(size = degree_number, alpha = degree_number), color = node.col)
-    p.base <- p.base + geom_node_point(aes(size = degree_number), color = node.col)
-    if (node.label == TRUE) {
-        p.base <- p.base + geom_node_text(aes(label = name, size = node.label.cex), repel = TRUE)
+    deg <- degree(g)
+    node.size <- if (max(deg) > min(deg)) {
+        4 + 8 * (deg - min(deg)) / (max(deg) - min(deg))
+    } else {
+        rep(6, length(deg))
     }
-    p.base <- p.base + 
-      geom_edge_link0(aes(width = abs(weight), color = status), alpha = 1) + 
-      scale_edge_width(range = c(0.5, 2)) + 
-      coord_fixed() + 
-      theme_void()
-    print(p.base)
+    w <- abs(igraph::E(g)$weight)
+    edge.width <- if (length(w) > 0 && max(w) > min(w)) {
+        0.5 + 1.5 * (w - min(w)) / (max(w) - min(w))
+    } else {
+        rep(1, length(w))
+    }
+    edge.col <- ifelse(igraph::E(g)$status == "negative", "#2D80BD", "#B0390C")
+    coords <- .igraphLayout(g, layout)
+    graphics::plot(g,
+                   layout = coords,
+                   vertex.size = node.size,
+                   vertex.color = node.col,
+                   vertex.frame.color = NA,
+                   vertex.label = if (node.label) igraph::V(g)$name else NA,
+                   vertex.label.cex = 0.6 * node.label.cex,
+                   vertex.label.color = "black",
+                   vertex.label.dist = 0.8,
+                   edge.width = edge.width,
+                   edge.color = edge.col,
+                   main = paste0("Co-expression module network (bicluster ",
+                                 paste(N.bicluster, collapse = " & "), ")"))
+    graphics::legend("bottomright",
+                     legend = c("positive", "negative"),
+                     col = c("#B0390C", "#2D80BD"), lwd = 2, bty = "n")
 }
 
 

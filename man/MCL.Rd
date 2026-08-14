@@ -3,7 +3,7 @@
 \name{MCL}
 \alias{MCL}
 \title{MCL clustering
-MCL clustering}
+MCL clustering (uses the from-scratch \code{MarkovCluster} implementation)}
 \usage{
 MCL(Raw, blocks)
 }
@@ -17,5 +17,5 @@ MCL clustering results
 }
 \description{
 MCL clustering
-MCL clustering
+MCL clustering (uses the from-scratch \code{MarkovCluster} implementation)
 }

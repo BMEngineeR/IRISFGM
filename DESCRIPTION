@@ -1,25 +1,25 @@
 Package: IRISFGM
 Type: Package
 Title: Comprehensive Analysis of Gene Interactivity Networks Based on Single-Cell RNA-Seq
-Version: 0.99.1
-Date: 2020-12-22
+Version: 2.0.0
+Date: 2026-08-14
 Authors@R: c(person("Yuzhou", "Chang", role = c("aut", "cre"),
                      email = "yuzhou.chang@osumc.edu"),
               person("Qin", "Ma", role = "aut"),
               person("Carter", "Allen", role = "aut"),
               person("Dongjun", "Chung", role = "aut"))
-Description: Single-cell RNA-Seq data is useful in discovering cell heterogeneity and signature genes in specific cell populations in cancer and other complex diseases. Specifically, the investigation of functional gene modules (FGM) can help to understand gene interactive networks and complex biological processes. QUBIC2 is recognized as one of the most efficient and effective tools for FGM identification from scRNA-Seq data. However, its availability is limited to a C implementation, and its applicative power is affected by only a few downstream analyses functionalities. We developed an R package named IRIS-FGM (integrative scRNA-Seq interpretation system for functional gene module analysis) to support the investigation of FGMs and cell clustering using scRNA-Seq data. Empowered by QUBIC2, IRIS-FGM can identify co-expressed and co-regulated FGMs, predict types/clusters, identify differentially expressed genes, and perform functional enrichment analysis. It is noteworthy that IRIS-FGM also applies Seurat objects that can be easily used in the Seurat vignettes.
-License: GPL (>= 2)
-Imports: Rcpp (>= 1.0.0), MCL, anocva, Polychrome, RColorBrewer, colorspace, AnnotationDbi, ggplot2, org.Hs.eg.db, org.Mm.eg.db, pheatmap, AdaptGauss, DEsingle,DrImpute, Matrix, Seurat, SingleCellExperiment, clusterProfiler, ggpubr, ggraph, igraph, mixtools, scater, scran, stats, methods, grDevices, graphics, utils, knitr
+Description: Single-cell RNA-Seq data is useful in discovering cell heterogeneity and signature genes in specific cell populations in cancer and other complex diseases. Specifically, the investigation of functional gene modules (FGM) can help to understand gene interactive networks and complex biological processes. QUBIC2 is recognized as one of the most efficient and effective tools for FGM identification from scRNA-Seq data. We developed an R package named IRIS-FGM (integrative scRNA-Seq interpretation system for functional gene module analysis) to support the investigation of FGMs and cell clustering using scRNA-Seq data. Empowered by QUBIC2, IRIS-FGM can identify co-expressed and co-regulated FGMs, predict types/clusters, identify differentially expressed genes, and perform functional enrichment analysis. Version 2.0 additionally ships a from-scratch multi-algorithm biclustering suite (Cheng & Church, ISA, Spectral, Bimax, Plaid) with a unified interface for cross-method comparison, and reduces the hard dependency footprint by re-implementing small utilities in base R. It is noteworthy that IRIS-FGM also applies Seurat objects that can be easily used in the Seurat vignettes.
+License: GPL-2
+Imports: Rcpp (>= 1.0.0), RColorBrewer, ggplot2, pheatmap, Matrix, Seurat, SeuratObject, igraph, mixtools, stats, methods, grDevices, graphics, utils, grid
 LinkingTo: Rcpp
 VignetteBuilder: knitr
-RoxygenNote: 7.1.1
 Encoding: UTF-8
-Collate: 
+Collate:
     'Classes.R'
     'generics.R'
     'AddMeta.R'
     'Bicluster.R'
+    'BiclusterSuite.R'
     'Bric.R'
     'CellTypePrediction.R'
     'DifferentialGene.R'
@@ -33,7 +33,23 @@ Collate:
     'PlotNetwork.R'
     'PreprocessData.R'
     'RcppExports.R'
+    'Utilities.R'
     'data.R'
 biocViews: Software, GeneExpression, SingleCell, Clustering, DifferentialExpression, Preprocessing, DimensionReduction, Visualization, Normalization, DataImport
 Depends: 
     R (>= 4.0)
+Depends:
+    R (>= 4.1)
+Suggests:
+    knitr,
+    rmarkdown,
+    clusterProfiler,
+    org.Hs.eg.db,
+    org.Mm.eg.db,
+    DEsingle,
+    DrImpute,
+    scran,
+    scater,
+    SingleCellExperiment,
+    hdf5r
+Config/roxygen2/version: 8.1.0

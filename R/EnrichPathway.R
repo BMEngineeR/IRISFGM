@@ -2,20 +2,45 @@
 #' @include Classes.R
 NULL
 
+#' Check that the optional pathway-enrichment stack is installed
+#'
+#' Pathway enrichment relies on the optional packages clusterProfiler and
+#' the org.Hs.eg.db / org.Mm.eg.db annotation databases (Suggests, not
+#' Imports, to keep the core dependency footprint small).
+#' @param species "human" or "mouse"
+#' @return invisibly TRUE, or stops with an installation hint
+.checkEnrichDeps <- function(species = "human") {
+    orgdb <- if (grepl("mouse", species, ignore.case = TRUE)) "org.Mm.eg.db" else "org.Hs.eg.db"
+    missing <- c("clusterProfiler", orgdb)[!vapply(c("clusterProfiler", orgdb),
+                                                   requireNamespace, logical(1),
+                                                   quietly = TRUE)]
+    if (length(missing) > 0) {
+        stop("Pathway enrichment requires the optional package(s): ",
+             paste(missing, collapse = ", "),
+             ". Install via BiocManager::install(c(",
+             paste0("'", missing, "'", collapse = ", "), ")).")
+    }
+    invisible(TRUE)
+}
+
+.getOrgDb <- function(species) {
+    if (grepl("mouse", species, ignore.case = TRUE)) {
+        getExportedValue("org.Mm.eg.db", "org.Mm.eg.db")
+    } else {
+        getExportedValue("org.Hs.eg.db", "org.Hs.eg.db")
+    }
+}
+
 #' RunGO
 #' RunGO
 #' @param genes.use Provide gene list
-#' @param species which species is in the provided gene list 
+#' @param species which species is in the provided gene list
 #'
 #' @return GO pathway enrichment analysis
 .RunGO <- function(genes.use = NULL, species = "mouse") {
-    if (grepl("mouse", species, ignore.case = TRUE)) {
-        pathway <- invisible(suppressMessages(enrichGO(gene = genes.use, OrgDb = org.Mm.eg.db, ont = "ALL", keyType = "SYMBOL", pAdjustMethod = "BH", pvalueCutoff = 0.05, 
-                                                       qvalueCutoff = 0.05)))
-    } else if (grepl("human", species, ignore.case = TRUE)) {
-        pathway <- invisible(suppressMessages(enrichGO(gene = genes.use, OrgDb = org.Hs.eg.db, ont = "ALL", keyType = "SYMBOL", pAdjustMethod = "BH", pvalueCutoff = 0.05, 
-                                                       qvalueCutoff = 0.05)))
-    }
+    .checkEnrichDeps(species)
+    pathway <- invisible(suppressMessages(clusterProfiler::enrichGO(gene = genes.use, OrgDb = .getOrgDb(species), ont = "ALL", keyType = "SYMBOL", pAdjustMethod = "BH",
+                                                                    pvalueCutoff = 0.05, qvalueCutoff = 0.05)))
     return(pathway)
 }
 
@@ -26,11 +51,8 @@ NULL
 #'
 #' @return converted ID
 .IDConvert <- function(genes.use = NULL, species = NULL) {
-    if (grepl("mouse", species, ignore.case = TRUE)) {
-        gene.convert <- bitr(genes.use, fromType = "SYMBOL", toType = c("ENSEMBL", "ENTREZID"), OrgDb = org.Mm.eg.db)
-    } else if (grepl("human", species, ignore.case = TRUE)) {
-        gene.convert <- bitr(genes.use, fromType = "SYMBOL", toType = c("ENSEMBL", "ENTREZID"), OrgDb = org.Hs.eg.db)
-    }
+    .checkEnrichDeps(species)
+    gene.convert <- clusterProfiler::bitr(genes.use, fromType = "SYMBOL", toType = c("ENSEMBL", "ENTREZID"), OrgDb = .getOrgDb(species))
     return(gene.convert)
 }
 
@@ -42,13 +64,10 @@ NULL
 #' @return KEGG results
 #'
 .RunKEGG <- function(genes.use = NULL, species = "mouse") {
-    if (grepl("mouse", species, ignore.case = TRUE)) {
-        pathway <- invisible(suppressMessages(enrichKEGG(gene = genes.use, organism = "mmu", keyType = "kegg", pAdjustMethod = "BH", pvalueCutoff = 0.05, 
-                                                         qvalueCutoff = 0.05)))
-    } else if (grepl("human", species, ignore.case = TRUE)) {
-        pathway <- invisible(suppressMessages(enrichKEGG(gene = genes.use, organism = "hsa", keyType = "kegg", pAdjustMethod = "BH", pvalueCutoff = 0.05, 
-                                                         qvalueCutoff = 0.05)))
-    }
+    .checkEnrichDeps(species)
+    organism <- if (grepl("mouse", species, ignore.case = TRUE)) "mmu" else "hsa"
+    pathway <- invisible(suppressMessages(clusterProfiler::enrichKEGG(gene = genes.use, organism = organism, keyType = "kegg", pAdjustMethod = "BH",
+                                                                      pvalueCutoff = 0.05, qvalueCutoff = 0.05)))
     return(pathway)
 }
 #' Functional enrichment analysis
@@ -65,20 +84,20 @@ NULL
 #' @param genes.source You can choose a gene list source, either 'CTS' or 'Bicluster.' 'CTS' means from cell-type-specific DEGs, 
 #' and 'Bicluster means using gene module from the selected bicluster.'
 #'
-#' @importFrom clusterProfiler enrichKEGG enrichGO bitr
-#' @import org.Mm.eg.db org.Hs.eg.db
-#' @importFrom AnnotationDbi select
 #' @name RunPathway
 #' @return It will reture a function enrichment analysis.
-#' @examples # If you want to perform this function based on identified DEGs, you should use: 
-#' \dontrun{object <- RunPathway(object = NULL,N.bicluster = NULL, selected.gene.cutoff = 0.05,
-#' species = 'Human', database = 'GO', genes.source = 'CTS' }
+#' @examples 
+#' 
 #' # To rum this function based on the gene module from an identified bicluster use: 
 #' data("example_object")
+#' # due to execute time for this function, please use the function below
+#' \donttest{
 #' object <- RunPathway(object = example_object, 
-#' N.bicluster = 4, 
-#' selected.gene.cutoff = 0.05,
-#' species = 'Human', database = 'GO', genes.source = 'Bicluster')
+#'  N.bicluster = 4, 
+#'  selected.gene.cutoff = 0.05,
+#'  species = 'Human', database = 'GO', genes.source = 'Bicluster')
+#' }
+
 .runPathway <- function(object = NULL, 
                         N.bicluster = c(10, 11, 12, 13), 
                         selected.gene.cutoff = 0.05, 
@@ -151,7 +170,6 @@ setMethod("RunPathway", "IRISFGM", .runPathway)
 #' @param showCategory Show this number of pathway results.
 #'
 #' @return This function will generate dot plot for pathway enrichment results.
-#' @importFrom clusterProfiler dotplot
 #' @name DotPlotPathway
 #' @examples 
 #' data("example_object")
@@ -166,19 +184,19 @@ setMethod("RunPathway", "IRISFGM", .runPathway)
         if(is.null(object_tmp@LTMG@Pathway)){
             stop("please run RunPathway and set genes.source as 'CTS'")
         }
-        print(dotplot(object_tmp@LTMG@Pathway, showCategory = 20))
+        print(clusterProfiler::dotplot(object_tmp@LTMG@Pathway, showCategory = 20))
     }
     if (genes.source == "MC") {
         if(is.null(object_tmp@BiCluster@PathwayFromMC)){
             stop("please run RunPathway and set genes.source as 'Bicluster'")
         }
-        print(dotplot(object_tmp@BiCluster@PathwayFromMC, showCategory = 20))
+        print(clusterProfiler::dotplot(object_tmp@BiCluster@PathwayFromMC, showCategory = 20))
     }
     if (genes.source == "Bicluster") {
         if(is.null(object_tmp@BiCluster@PathwayFromModule)){
             stop("please run RunPathway and set genes.source as 'Bicluster'")
         }
-        print(dotplot(object_tmp@BiCluster@PathwayFromModule, showCategory = 20))
+        print(clusterProfiler::dotplot(object_tmp@BiCluster@PathwayFromModule, showCategory = 20))
     }
 }
 

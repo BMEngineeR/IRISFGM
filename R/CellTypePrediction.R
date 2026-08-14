@@ -11,12 +11,12 @@ NULL
 GRAPH <- function(blocks) {
     A <- readLines(blocks)
     TEMP <- grep("Conds", A, value = TRUE)  ## extract condition lines in each BC
-    BC <- sapply(strsplit(TEMP, ":", 2), "[", 2)  # only keep cell names
+    BC <- vapply(strsplit(TEMP, ":", 2), "[", 2,FUN.VALUE = "character")  # only keep cell names
     
     CONDS <- as.character()  # store the conditions
     label_C <- as.numeric()  # store the occurence of one condistions
     
-    for (j in 1:length(BC)) {
+    for (j in seq_len(length(BC))) {
         BCcond <- unlist(strsplit(BC[j], split = " "))
         BCcond <- BCcond[BCcond != ""]  # exclude the blank string
         CONDS <- c(CONDS, BCcond)
@@ -28,7 +28,7 @@ GRAPH <- function(blocks) {
     Node <- t(combn(uniq_C, 2))
     
     Wt <- rep(-1, dim(Node)[1])
-    for (k in 1:dim(Node)[1]) {
+    for (k in seq_len(dim(Node)[1])) {
         member1 <- df_C[which(df_C$conds %in% Node[k, 1]), ]  # identify which BC the k th Node appear
         member2 <- df_C[which(df_C$conds %in% Node[k, 2]), ]
         Wt[k] <- length(intersect(member1[, 2], member2[, 2]))  # the weight between two node
@@ -43,10 +43,9 @@ GRAPH <- function(blocks) {
 ####### 2. cell type prediction ####### cell type prediction based on weighted graph
 
 #' MCL clustering
-#' MCL clustering
-#' @importFrom igraph graph.data.frame
+#' MCL clustering (uses the from-scratch \code{MarkovCluster} implementation)
+#' @importFrom igraph graph_from_data_frame
 #' @importFrom igraph as_adjacency_matrix
-#' @importFrom MCL mcl
 #'
 #' @param Raw input data
 #' @param blocks input blocks
@@ -57,29 +56,34 @@ MCL <- function(Raw, blocks) {
     RAW <- read.table(Raw, header = TRUE, sep = "\t")
     CellNum <- dim(RAW)[2] - 1  # the number of cells
     Graph <- GRAPH(blocks)
-    G <- igraph::graph.data.frame(Graph, directed = FALSE)  # convert file into graph
+    G <- igraph::graph_from_data_frame(Graph, directed = FALSE)  # convert file into graph
     A <- igraph::as_adjacency_matrix(G, type = "both", attr = "Weight", names = TRUE, sparse = FALSE)  # convert graph into adjacency matrix
     V_name <- rownames(A)  # the vertix
     Covered <- length(V_name)  # the #of covered cells
     
     CLUST <- list()
-    for (i in 1:100) {
-        CLUST[[i]] <- MCL::mcl(A, addLoops = FALSE, inflation = i, max.iter = 200)
+    inflation.grid <- c(seq(1.5, 6, by = 0.5), 8, 10, 15, 20)
+    for (i in seq_along(inflation.grid)) {
+        CLUST[[i]] <- MarkovCluster(A, addLoops = FALSE, inflation = inflation.grid[i], max.iter = 200)
     }
     KK <- as.data.frame(do.call(rbind, lapply(CLUST, "[[", 1)))  # extract the number of clusters
-    CAN_I <- c(which(as.numeric(as.character(KK$V1)) >= 2))  # results that has more than 5 clusters
+    CAN_I <- c(which(as.numeric(as.character(KK$V1)) >= 2))  # results that have at least 2 clusters
     tt <- as.numeric(as.character(KK$V1))
-    tt <- sort(table(tt), decreasing = TRUE)[1]
-    Final_K <- as.numeric(names(tt))
+    tt <- tt[tt >= 2]  # the modal K among informative (>= 2 cluster) runs
+    if (length(tt) > 0) {
+        Final_K <- as.numeric(names(sort(table(tt), decreasing = TRUE)[1]))
+    } else {
+        Final_K <- 1
+    }
     
     if (length(CAN_I) != 0) {
         MATRIX <- rep(0, Covered) %o% rep(0, Covered)
-        for (k in 1:length(CAN_I)) {
+        for (k in seq_len(length(CAN_I))) {
             MCL_label <- CLUST[[CAN_I[k]]]$Cluster  # record the label
             ClusterNum <- unique(MCL_label)  # record the number of clusters
             TEMP <- rep(0, Covered) %o% rep(0, Covered)
             temp <- rep(0, Covered) %o% rep(0, length(ClusterNum))
-            for (n in 1:length(ClusterNum)) {
+            for (n in seq_len(length(ClusterNum))) {
                 index <- which(MCL_label == ClusterNum[n])
                 temp[index, n] <- 1
                 TEMP <- TEMP + temp[, n] %o% temp[, n]
@@ -113,19 +117,18 @@ MCL <- function(Raw, blocks) {
 #' @param blocks input blocks
 #' @param K number of clusters; this parameter is used for SC clustering method. 
 #' @return spectral Clustering results 
-#' @importFrom igraph graph.data.frame
+#' @importFrom igraph graph_from_data_frame
 #' @importFrom igraph as_adjacency_matrix
-#' @importFrom anocva spectralClustering
 SC <- function(Raw, blocks, K) {
     RAW <- read.table(Raw, header = TRUE, sep = "\t")  # expression data
     CellNum <- dim(RAW)[2] - 1  # the number of cells
     Graph <- GRAPH(blocks)
-    G <- igraph::graph.data.frame(Graph, directed = FALSE)  # convert file into graph
+    G <- igraph::graph_from_data_frame(Graph, directed = FALSE)  # convert file into graph
     A <- igraph::as_adjacency_matrix(G, type = "both", attr = "Weight", names = TRUE, sparse = FALSE)  # convert graph into adjacency matrix
     V_name <- rownames(A)  # the vertix
     Covered <- length(V_name)  # the #of covered cells
     
-    sc <- anocva::spectralClustering(A, k = K)
+    sc <- SpectralCluster(A, k = K)
     names(sc) <- rownames(A)
     if (length(rownames(A)) == CellNum) {
         label <- sc
@@ -174,9 +177,19 @@ CLUSTERING <- function(Raw, blocks, method = "MCL", K = NULL) {
 #' @useDynLib IRISFGM
 #' @name FindClassBasedOnMC
 #' @examples 
-#' # data(example_object)
-#' # example_object <- FindClassBasedOnMC(example_object)
-#' 
+#'data(example_object)
+#'example_object<- RunLTMG(example_object,Gene_use = "200")
+#'example_object <- CalBinaryMultiSignal(example_object)
+#'# Due to generate intermedie files, please make sure to set working directory
+#'\donttest{
+#'example_object <- RunBicluster(example_object,
+#'                               DiscretizationModel = 'LTMG',
+#'                               OpenDual = FALSE,
+#'                               NumBlockOutput = 1000,
+#'                               BlockOverlap = 0.7,
+#'                               BlockCellMin = 15)
+#'example_object <- FindClassBasedOnMC(example_object)
+#'}
 .final <- function(object = NULL, method = "MCL", K = 5) {
     # chars file
     input <- paste0(getwd(), "/tmp_expression.txt.chars")

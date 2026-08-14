@@ -146,15 +146,18 @@ void read_labels(FILE *fp) {
     /*currently the first element in atom is the gene name of each row when
      * row>=1, the 0 row corresponding to the line of condition names*/
     if (row >= 1) {
-      strcpy(genes_n[row - 1], atom);
+      strncpy(genes_n[row - 1], atom, LABEL_LEN - 1);
+      genes_n[row - 1][LABEL_LEN - 1] = '\0';
     }
     /*delete the first element in atom because the first element corresponding
      * to description column*/
     atom = strtok(NULL, delims);
     int col = 0;
     while (atom != NULL) {
-      if (row == 0)
-        strcpy(conds_n[col], atom);
+      if (row == 0) {
+        strncpy(conds_n[col], atom, LABEL_LEN - 1);
+        conds_n[col][LABEL_LEN - 1] = '\0';
+      }
       atom = strtok(NULL, delims);
       if (++col == cols)
         break;
@@ -230,11 +233,11 @@ void read_discrete(FILE *fp) {
       break;
   }
   /* trim the leading spaceholder */
-  printf("Discretized data contains %d classes with charset [ ", sigma);
+//  printf("Discretized data contains %d classes with charset [ ", sigma);
   for (int i = 0; i < sigma; i++)
     /*printf("%d ", symbols[i]); printf("]\n");*/
-    printf("%d ", i);
-  printf("]\n");
+    //printf("%d ", i);
+  //printf("]\n");
   fseek(fp, 0, 0);
   free(line);
 }
@@ -429,7 +432,7 @@ double densityFuction(double x, const double a, const double d) {
 }
 
 FILE *open(const char *src) {
-  char filename[84];
+  char filename[FILEPATH_LEN + 20];
   strcpy(filename, po->FN);
   strcat(filename, src);
   return fopen(filename, "w");
@@ -721,7 +724,7 @@ void discretize_new(const char *stream_nm) {
       f4ss[id] << results[num_d][2][i] << "\t";
     f4ss[id] << "\n";
 
-    printf("%d\t%d\n", num_d, cols);
+    //printf("%d\t%d\n", num_d, cols);
 
     /*##############################################################*/
     /*store the qubic1.0 discretization output for further use*/
@@ -873,13 +876,13 @@ void discretize_new(const char *stream_nm) {
         }
       }
     }
-    printf("\n");
+    //printf("\n");
   }
   for (long long id = 0; id < rows; id++) {
     fprintf(F4, "%s",f4ss[id].str().c_str());
     for (std::size_t i = 0; i < 10; i++) {
       if (eflags[id][i] != 0) {
-        fprintf(F2, "%s_%d", genes_n[id], eflags[id][i]);
+        fprintf(F2, "%s_%lu", genes_n[id], (unsigned long)eflags[id][i]);
         for (std::size_t j = 0; j < cols; j++) {
           if (flags[id][j][i])
             fprintf(F2, "\t1");
@@ -1256,7 +1259,7 @@ void discretize_rpkm(const char *stream_nm) {
       fprintf(F4, "%lf\t", results[num_d][2][i]);
     fprintf(F4, "\n");
 
-    printf("%d\t%d\n", num_d, cols);
+    //printf("%d\t%d\n", num_d, cols);
     /*############################################################################
      */
     /*F1 em.chars*/
@@ -1366,14 +1369,14 @@ void discretize_rpkm(const char *stream_nm) {
         }
       }
     }
-    printf("\n");
+    //printf("\n");
 
     /*############################################################################*/
   }
   for (long long id = 0; id < rows; id++) {
     for (std::size_t i = 0; i < 10; i++) {
       if (eflags[id][i] != 0) {
-        fprintf(F2, "%s_%d", genes_n[id], eflags[id][i]);
+        fprintf(F2, "%s_%lu", genes_n[id], (unsigned long)eflags[id][i]);
         for (std::size_t j = 0; j < cols; j++) {
           if (flags[id][j][i])
             fprintf(F2, "\t1");

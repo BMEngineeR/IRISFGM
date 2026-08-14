@@ -8,7 +8,7 @@
 #include "get_options.h"
 
 /***************************************************************************/
-static const char USAGE[] =
+/* static const char USAGE[] =
     "===================================================================\n\
 [Usage]\n\
 $ ./qubic -i filename [argument list]\n\
@@ -68,7 +68,7 @@ $ ./qubic -i filename [argument list]\n\
 [Output]\n\
 -o : number of blocks to report\n\
      default: 100\n\
-===================================================================\n";
+===================================================================\n"; */
 
 static void init_options() {
   /* default parameters */
@@ -111,6 +111,15 @@ bool get_options(int argc, char *argv[]) {
   int op;
   bool is_valid = TRUE;
 
+  /* getopt keeps global parsing state (optind) between invocations; inside R
+   * the shared library persists across calls (e.g. RunDiscretization then
+   * RunBicluster), so it must be reset or the second call parses nothing and
+   * silently does no work. */
+  optind = 1;
+#if defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
+  optreset = 1;
+#endif
+
   /*set memory for the point which is decleared in struct.h*/
   po = new Prog_options;
   /*Initialize the point*/
@@ -130,9 +139,15 @@ bool get_options(int argc, char *argv[]) {
     /*optarg is set by getopt to point at the value of the option argument, for
      * those options that accept arguments*/
     case 'i':
+      if (strlen(optarg) >= FILEPATH_LEN - 30)
+        errAbort("Input file path is too long (max %d characters)",
+                 FILEPATH_LEN - 30);
       strcpy(po->FN, optarg);
       break;
     case 'b':
+      if (strlen(optarg) >= FILEPATH_LEN - 30)
+        errAbort("Block file path is too long (max %d characters)",
+                 FILEPATH_LEN - 30);
       strcpy(po->BN, optarg);
       break;
     /*atof can convert string to double*/
@@ -187,7 +202,7 @@ bool get_options(int argc, char *argv[]) {
       po->IS_dummy = TRUE;
       break;
     case 'h':
-      puts(USAGE);
+      //puts(USAGE);
       return false;
     /*if expression does not match any constant-expression, control is
      * transferred to the statement(s) that follow the optional default label*/
@@ -197,7 +212,7 @@ bool get_options(int argc, char *argv[]) {
   }
   /* basic sanity check */
   if (is_valid && po->FN[0] == ' ') {
-    puts(USAGE);
+    //puts(USAGE);
     return false;
   }
   if (is_valid) {

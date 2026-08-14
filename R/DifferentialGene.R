@@ -2,39 +2,42 @@
 #' @include Classes.R
 NULL
 
-#' Find marker based on DEsingle method
-#' Find marker based on DEsingle method
+#' Find marker genes between two groups
+#' Find marker genes between two groups using a built-in Wilcoxon rank-sum
+#' test (no external dependency). If the optional package DEsingle is
+#' installed, it can be used instead via method = "DEsingle".
 #' @param object input IRISFGM object
 #'
 #' @param SimpleResult marker gene only output log fold change (LFC), p-value, and adjusted p-value.
 #' @param FDR a number to specify the threshold of FDR, default by 0.05
+#' @param method "wilcox" (default, from-scratch built-in) or "DEsingle"
+#' (requires the optional DEsingle package).
 #'
 #' @name FindMarker
-#' @return It will return differentially expressed gene based on DEsingle method.
-#' @importFrom DEsingle DEsingle DEtype
-#' @examples 
+#' @return It will return differentially expressed genes.
+#' @examples
 #' data(example_object)
 #' # It is an interactive function which requires user to provide the preferred cell labels.
 #' # example_object <- FindMarker(example_object)
-.findMarker <- function(object, SimpleResult = TRUE, FDR = 0.05) {
+.findMarker <- function(object, SimpleResult = TRUE, FDR = 0.05, method = "wilcox") {
     # two group number as factor.
     message("select condition to compare")
-    message(paste0(c(1:ncol(object@MetaInfo)), " : ", c(colnames(object@MetaInfo)), "\n"))
+    message(paste0(c(seq_len(ncol(object@MetaInfo))), " : ", c(colnames(object@MetaInfo)), "\n"))
     ident.index <- readline(prompt = "select index of cell condition: ")
     ident.index <- as.numeric(ident.index)
     tmp.ident <- object@MetaInfo[, ident.index]
     names(tmp.ident) <- rownames(object@MetaInfo)
     label.used <- colnames(object@MetaInfo)[ident.index]
     # create index table
-    tmp.group.table <- data.frame(index = 1:length(unique(tmp.ident)), 
+    tmp.group.table <- data.frame(index = seq_len(length(unique(tmp.ident))), 
                                   condition = as.character(sort(unique(tmp.ident))), 
                                   stringsAsFactors = FALSE)
     tmp.group.table <- rbind(tmp.group.table, c(nrow(tmp.group.table) + 1, "rest of all"))
     # select groups to compare
     message("select index (left) of first group to compare : ")
-    message(paste0(tmp.group.table$index[1:nrow(tmp.group.table) - 1], 
+    message(paste0(tmp.group.table$index[seq_len(nrow(tmp.group.table)) - 1], 
                    " : ", 
-                   tmp.group.table$condition[1:nrow(tmp.group.table) - 1], 
+                   tmp.group.table$condition[seq_len(nrow(tmp.group.table)) - 1], 
                    "\n"))
     group.1.idx <- readline("input first group index : ")
     message("select index (left) of second group to compare : ")
@@ -51,25 +54,36 @@ NULL
         # set group in new condition
         new.condition[tmp.ident == group.1] <- group.1
         new.condition[tmp.ident != group.1] <- "all"
-        results <- DEsingle(counts = tmp.expression.table, group = as.factor(new.condition))
+        de.group <- as.factor(new.condition)
     } else {
         new.condition <- vector(mode = "logical", length = length(tmp.ident))
         new.condition[tmp.ident == group.1] <- "TRUE"
         new.condition[tmp.ident == group.2] <- "TRUE"
-        tmp.new.condition <- as.factor(as.character(tmp.ident)[new.condition == "TRUE"])
+        de.group <- as.factor(as.character(tmp.ident)[new.condition == "TRUE"])
         tmp.expression.table <- tmp.expression.table[, new.condition == "TRUE"]
-        results <- DEsingle(counts = tmp.expression.table, group = as.factor(tmp.new.condition))
     }
-    results.classified <- DEtype(results = results, threshold = FDR)
-    if (SimpleResult == TRUE) {
-        gene.name <- rownames(results.classified)
-        results.classified <- cbind(log(results.classified$foldChange), 
-                                    results.classified$pvalue, 
-                                    results.classified$pvalue.adj.FDR)
-        colnames(results.classified) <- c("LFC", "pval", "pvalue.adj.FDR")
-        rownames(results.classified) <- gene.name
-        results.classified <- as.data.frame(results.classified)
-        results.classified <- results.classified[results.classified$pvalue.adj.FDR < FDR, ]
+    if (grepl("DEsingle", method, ignore.case = TRUE)) {
+        if (!requireNamespace("DEsingle", quietly = TRUE)) {
+            stop("method = 'DEsingle' requires the optional DEsingle package; ",
+                 "install it or use the default method = 'wilcox'.")
+        }
+        results <- DEsingle::DEsingle(counts = tmp.expression.table, group = de.group)
+        results.classified <- DEsingle::DEtype(results = results, threshold = FDR)
+        if (SimpleResult == TRUE) {
+            gene.name <- rownames(results.classified)
+            results.classified <- cbind(log(results.classified$foldChange),
+                                        results.classified$pvalue,
+                                        results.classified$pvalue.adj.FDR)
+            colnames(results.classified) <- c("LFC", "pval", "pvalue.adj.FDR")
+            rownames(results.classified) <- gene.name
+            results.classified <- as.data.frame(results.classified)
+            results.classified <- results.classified[results.classified$pvalue.adj.FDR < FDR, ]
+        }
+    } else {
+        results.classified <- WilcoxDE(tmp.expression.table, de.group)
+        if (SimpleResult == TRUE) {
+            results.classified <- results.classified[results.classified$pvalue.adj.FDR < FDR, ]
+        }
     }
     if (grepl("MC", label.used, ignore.case = TRUE)) {
         object@BiCluster@MarkerGene <- results.classified
@@ -141,9 +155,7 @@ setMethod("FindGlobalMarkers", "IRISFGM", .findglobalMarkers)
 #' @return heatmap
 #' @name PlotMarkerHeatmap
 #' @export
-#' @import Polychrome
-#' @importFrom colorspace qualitative_hcl
-#' @examples 
+#' @examples
 #' data("example_object")
 #' markers <- FindGlobalMarkers(
 #' object = example_object,
@@ -163,14 +175,14 @@ PlotMarkerHeatmap <- function(Globalmarkers = NULL,
                               label.size = 1) {
     marker.list <- Globalmarkers
     marker.list <- marker.list[marker.list$p_val_adj < p.adj, ]
-    marker.cluster.index <- as.data.frame(cbind(index = 1:length(unique(marker.list$cluster)), 
+    marker.cluster.index <- as.data.frame(cbind(index = seq_len(length(unique(marker.list$cluster))), 
                                                 cluster = unique(as.character(marker.list$cluster))), 
                                           stringsAsFactors = FALSE)
     sub.marker.list <- c()
-    for (i in 1:length(unique(marker.list$cluster))) {
+    for (i in seq_len(length(unique(marker.list$cluster)))) {
         tmp.cluster <- marker.cluster.index$cluster[marker.cluster.index$index == i]
         tmp.marker.list <- marker.list[marker.list$cluster == tmp.cluster, ]
-        tmp.marker.list <- tmp.marker.list[1:top.gene, ]
+        tmp.marker.list <- tmp.marker.list[seq_len(top.gene), ]
         sub.marker.list <- rbind(sub.marker.list, tmp.marker.list)
     }
     if (is.null(idents)){
@@ -193,22 +205,14 @@ PlotMarkerHeatmap <- function(Globalmarkers = NULL,
     sub.marker.list <- as.data.frame(na.omit(sub.marker.list))
     heatmap.matrix <- object@Processed_count[sub.marker.list$gene, as.character(my.cluster$cell)]
     heatmap.matrix <- na.omit(heatmap.matrix)
-    if (length(unique(col.data)) <= 8){
-        colSide <- qualitative_hcl(length(unique(col.data)), palette = "Dynamic")[col.data]
-    } else{
-        colSide <- Polychrome::palette36.colors(length(unique(col.data)))[col.data]
-    }
+    colSide <- QualitativeColors(length(unique(col.data)))[col.data]
     
     colMain <- colorRampPalette(c("#2D80BD", "#DCEAF5", "#B0390C"))(100)
     if(max(heatmap.matrix) > 100){
         heatmap.matrix <- log1p(heatmap.matrix)
     }
     heatmap(as.matrix(heatmap.matrix), Colv = NA, Rowv = NA, scale = scale, ColSideColors = colSide, col = colMain, labCol = "0")
-    if (length(unique(col.data)) <= 8){
-        col_lab <- qualitative_hcl(length(unique(col.data)), palette = "Dynamic")
-    } else{
-        col_lab <- Polychrome::palette36.colors(length(unique(col.data)))
-    }
+    col_lab <- QualitativeColors(length(unique(col.data)))
     legend("right", 
            legend = c(unique(as.character(my.cluster$cluster))), 
            bg = "transparent", 

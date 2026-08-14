@@ -46,6 +46,9 @@
 
 /* Constants */
 #define LABEL_LEN 64
+/* file paths can be much longer than gene/condition labels; keep them in a
+ * dedicated, larger buffer so absolute paths do not overflow Prog_options */
+#define FILEPATH_LEN 2048
 
 #ifndef NULL
 #define NULL 0
@@ -99,8 +102,8 @@ struct Block1 : BlockBase {};
 
 /* holds running options */
 typedef struct Prog_options {
-  char FN[LABEL_LEN];
-  char BN[LABEL_LEN];
+  char FN[FILEPATH_LEN];
+  char BN[FILEPATH_LEN];
   bool IS_SWITCH;
   bool IS_DISCRETE;
   bool IS_cond;

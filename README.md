@@ -1,10 +1,13 @@
 # IRIS-FGM
-Status update on Dec/28/2020:
+IRIS-FGM has been accepted by Bioconductor.
 
-The new package has passed the Bioconductor automatic check on local computers without any errors and warnings 
-<img src="https://user-images.githubusercontent.com/26455910/103252357-80aa8b00-494a-11eb-8dac-973658ba78e9.png" alt="IRISFGM_status1">
-<img src="https://user-images.githubusercontent.com/26455910/103252384-a2a40d80-494a-11eb-80a3-dc76af43e6a1.png" alt="IRISFGM_status2">
+## What's new in v2.0
+- **From-scratch multi-algorithm biclustering suite** (pure base R, no new dependencies): Cheng & Church (`BiclusterCC`), ISA (`BiclusterISA`), Spectral (`BiclusterSpectral`), Bimax (`BiclusterBimax`), and Plaid (`BiclusterPlaid`), with a unified interface — `RunBiclusterSuite()`, `SummarizeBiclusterSuite()` (cross-method comparison, including native QUBIC2 results), and `PlotBiclusterSuite()`.
+- **Much smaller dependency footprint**: Imports reduced from 30 to 14 packages. Small utilities (Markov clustering, spectral clustering, Gaussian intersection, Wilcoxon DE test, color palettes, plot arrangement) are re-implemented in base R; heavy optional packages (clusterProfiler, org.*.eg.db, DEsingle, DrImpute, scran/scater) moved to Suggests with runtime checks.
+- **Bug fixes**: fixed a segfault in the QUBIC2 C++ core caused by long file paths overflowing fixed-size buffers; fixed Seurat >= 5 compatibility (`ScaleData`/layers); modernized deprecated Matrix/igraph API calls.
+- **Runnable scRNA-seq demo**: `demo("scRNAseq_biclustering", package = "IRISFGM")` — full pipeline from raw counts to QUBIC2 + five-algorithm bicluster comparison, cell clustering, UMAP, and marker genes.
 
+<img src= "http://bioconductor.org/shields/availability/release/IRISFGM.svg"> <img src= "http://bioconductor.org/shields/build/release/bioc/IRISFGM.svg"> <img src= "http://bioconductor.org/shields/years-in-bioc/IRISFGM.svg">
 
 ---<span style="color:green;">I</span>ntegrative sc<span style="color: red;">R</span>NA-Seq <span style="color: red;">I</span>nterpretation <span style="color: red;">S</span>ystem for <span style="color: red;">F</span>unctional <span style="color: red;">G</span>ene <span style="color: red;">M</span>odule analysis
 
@@ -18,33 +21,38 @@ Single-cell RNA-Seq data is useful in discovering cell heterogeneity and signatu
 
 1. System environment:
 
-We recommend users to install IRIS-FGM on large memory (32GB) based UNIX/Linux operation system if the user aims at analyzing bicluster-based co-expression analysis. If the user seeks to analyze data by quick mode, we recommend installing IRIS-FGM on a small memory (8GB) based Windows or Linux operation system; IRIS-FGM does not support MAC. 
+We recommend users to install IRIS-FGM on a large memory (32GB) based system if the user aims at analyzing bicluster-based co-expression analysis on full-size datasets. For quick mode or the bundled demo data, a small memory (8GB) machine is enough. As of v2.0, IRIS-FGM runs on Linux, Windows, and macOS (including Apple Silicon).
 
 2. R environment:
-R (equal or greater than 3.5)
+R (equal or greater than 4.1)
 
 # Usage
 
 ## Pre-installation
-1. Install required packages from CRAN: 
+1. Install required packages from CRAN (core dependencies only):
 
 ```
-install.packages(c('BiocManager','devtools', 'AdaptGauss', "pheatmap", 'mixtools','MCL', 'anocva', 'qgraph','Rtools','ggpubr',"ggraph","Seurat","Polychrome"))
+install.packages(c('BiocManager', 'devtools', 'pheatmap', 'mixtools', 'igraph', 'ggplot2', 'Seurat'))
 ```
-                   
-2. Install required packages from Bioconductor:  
+
+2. (Optional) Install packages for pathway enrichment, DEsingle testing, imputation, and scran normalization — the core pipeline runs without them:
 
 ```
-BiocManager::install(c('org.Mm.eg.db','multtest','org.Hs.eg.db','clusterProfiler','DEsingle', 'DrImpute','scater', 'scran'))
+BiocManager::install(c('org.Mm.eg.db', 'org.Hs.eg.db', 'clusterProfiler', 'DEsingle', 'DrImpute', 'scater', 'scran'))
 ```
 
 3. Install IRISFGM from github:
 
 ```
-devtools::install_github("BMEngineeR/IRISFGM")
+devtools::install_github("BMEngineeR/IRISFGM", ref="main")
 ```
 
-Now the MetaQUBIC is successfully installed and ready for use. 
+Now IRIS-FGM is successfully installed and ready for use. To see the whole
+pipeline in action on the bundled example data, run:
+
+```
+demo("scRNAseq_biclustering", package = "IRISFGM")
+```
 ***
 ## Data preparation
 
@@ -74,7 +82,7 @@ library(IRISFGM)
 First, we should download data from the link, then we will use this data set as example to run the pipeline.
 
 ```{r txt, eval= TRUE, echo = TRUE}
-InputMatrix <- read.table(url("https://bmbl.bmi.osumc.edu/downloadFiles/Yan_expression.txt"),
+InputMatrix <- read.table(url("https://raw.githubusercontent.com/BMEngineeR/IRISFGM-data/main/Data/Yan_expression.txt"),
                           header = TRUE, 
                           row.names = 1,
                           check.names = FALSE)
@@ -93,7 +101,7 @@ object <- CreateIRISFGMObject(InputMatrix_sub)
 
 2. Addmeta: this step can add customized cell label by user, the format of file passing to `meta.info` is data frame of which row name should be cell ID, and column name should be cell type.    
 ```{r add_metadata, eval= TRUE, echo = TRUE}
-my_meta <- read.table(url("https://bmbl.bmi.osumc.edu/downloadFiles/Yan_cell_label.txt"),header = TRUE,row.names = 1)
+my_meta <- read.table(url("https://raw.githubusercontent.com/BMEngineeR/IRISFGM-data/main/Data/Yan_cell_label.txt"),header = TRUE,row.names = 1)
 object <- AddMeta(object, meta.info = my_meta)
 ```
 
@@ -168,6 +176,38 @@ object <- RunBicluster(object, DiscretizationModel = "Quantile",OpenDual = FALSE
 (The default parameters in IRIS-FGM are BlockCellMin=15, BlockOverlap=0.7,
 Extension=0.90, NumBlockOutput=100 you may use other parameters as you like, just specify them in the argument)
 
+## Multi-algorithm biclustering suite (new in v2.0)
+
+Besides QUBIC2, IRIS-FGM now ships five classical biclustering algorithms
+implemented from scratch in base R (no extra dependencies): Cheng & Church
+(CC), the Iterative Signature Algorithm (ISA), spectral (checkerboard)
+biclustering, Bimax-style dense binary biclustering, and a simplified plaid
+model. All methods share one result format, so they can be compared directly
+(QUBIC2 results from `RunBicluster` are folded into the comparison
+automatically, including its runtime):
+
+```{r bicluster_suite, eval=FALSE, echo=TRUE}
+object <- RunBiclusterSuite(object,
+                            methods = c("CC", "ISA", "Spectral", "Bimax", "Plaid"),
+                            n.biclusters = 10)
+SummarizeBiclusterSuite(object)   # per-method comparison table
+PlotBiclusterSuite(object, method = "CC", N.bicluster = 1)  # inspect one block
+```
+
+Example comparison on the bundled Yan data (970 genes x 90 cells):
+
+| method   | n_biclusters | mean_genes | mean_cells | mean_coherence | runtime_s |
+|----------|--------------|------------|------------|----------------|-----------|
+| CC       | 5            | 99.4       | 37.0       | 0.201          | 0.34      |
+| ISA      | 4            | 90.0       | 20.5       | 0.004          | 0.04      |
+| Spectral | 4            | 242.5      | 15.2       | 0.062          | 0.03      |
+| Bimax    | 2            | 145.5      | 14.5       | 0.031          | 0.03      |
+| Plaid    | 5            | 717.6      | 38.8       | 0.069          | 0.17      |
+| QUBIC2   | 100          | 22.5       | 17.8       | 0.101          | 0.24      |
+
+The low-level matrix interfaces (`BiclusterCC`, `BiclusterISA`,
+`BiclusterSpectral`, `BiclusterBimax`, `BiclusterPlaid`) can also be called
+directly on any genes x cells matrix.
 
 # 4. Cell clustering
 
