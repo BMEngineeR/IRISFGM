@@ -65,7 +65,8 @@ demo("scRNAseq_biclustering", package = "IRISFGM")
 Single-cell RNA-Seq data is useful in discovering cell heterogeneity and signature genes in specific cell populations in cancer and other complex diseases. Specifically, the investigation of functional gene modules (FGM) can help to understand gene interactive networks and complex biological processes. QUBIC2 is recognized as one of the most efficient and effective tools for FGM identification from scRNA-Seq data. However, its availability is limited to a C implementation, and its applicative power is affected by only a few downstream analyses functionalities. We developed an R package named IRIS-FGM (integrative scRNA-Seq interpretation system for functional gene module analysis) to support the investigation of FGMs and cell clustering using scRNA-Seq data. Empowered by QUBIC2, IRIS-FGM can identify co-expressed and co-regulated FGMs, predict types/clusters, identify differentially expressed genes, and perform functional enrichment analysis. It is noteworthy that IRIS-FGM also applies Seurat objects that can be easily used in the Seurat vignettes.
 
 ## Workflow
-<img src="https://user-images.githubusercontent.com/26455910/103300172-4550a080-49cc-11eb-9b32-15747ea45f79.png" alt="IRISFGM_working_flow">
+
+Raw counts → QC / meta → normalization (CPM or scran) → LTMG regulatory-signal modeling → discretization → **biclustering** (native QUBIC2 plus the from-scratch CC / ISA / Spectral / Bimax / Plaid suite) → cell clustering (MCL on the bicluster graph, or Seurat on the LTMG matrix) → UMAP / marker genes / pathway enrichment → visualization.
 
 ## Environment
 
@@ -166,7 +167,7 @@ object <- AddMeta(object, meta.info = my_meta)
 ```{r plot_metadata,eval= TRUE, echo = TRUE}
 PlotMeta(object)
 ```
-<img src="https://user-images.githubusercontent.com/26455910/103784216-ac430a80-5007-11eb-8709-c22fa746ef8d.png" alt="IRISFGM_plotmeta">
+<img src="man/figures/qc_meta.png" alt="PlotMeta" width="650">
 
 4. remove low quality data based on the previous plot.
 ```{r subset_data,eval= TRUE, echo =  TRUE}
@@ -266,6 +267,11 @@ The low-level matrix interfaces (`BiclusterCC`, `BiclusterISA`,
 `BiclusterSpectral`, `BiclusterBimax`, `BiclusterPlaid`) can also be called
 directly on any genes x cells matrix.
 
+The strongest Cheng & Church bicluster on the Yan data (block genes across
+all cells, block cells marked "in"):
+
+<img src="man/figures/suite_heatmap.png" alt="PlotBiclusterSuite" width="650">
+
 # 4. Cell clustering
 
 ## 4.1 Perform dimension Reduction and implement Seurat clustering method.
@@ -297,55 +303,58 @@ example_object@MetaInfo[1:5,]
 
 # 5. Visualization and interpretation
 ## 5.1 Bicluster results
-### Check gene overlapping of FGMs. The results show first 19 FMGs have overlapping genes, and there is no overlapping gene between first 1 FMGs and the 15th FGM.
+All figures below are real outputs of the v2.0 pipeline on the bundled Yan et al. data (the Quick start / demo code above; `object` is the resulting IRISFGM object).
+
+### Check gene overlapping of FGMs. Edge width shows the fraction of shared genes between biclusters.
 ```{r bicluster_network, eval=TRUE, echo =TRUE}
-PlotNetwork(example_object,N.bicluster = c(1:20))
+PlotNetwork(object, N.bicluster = 1:10)
 ```
-<img src="https://user-images.githubusercontent.com/26455910/103784903-84a07200-5008-11eb-9ce1-b63c47f6232e.png" alt="PlotNetwork">
+<img src="man/figures/bicluster_network.png" alt="PlotNetwork" width="650">
 
-### Perform pathway enrichment analysis on the selected the 1st FGM and visualize the results.
+### Perform pathway enrichment analysis on selected FGMs and visualize the results (requires the optional clusterProfiler / org.Hs.eg.db packages).
 ```{r bicluster_pathway, eval=TRUE, echo =TRUE}
-example_object <- RunPathway(example_object, N.bicluster =4, species = "Human",database = "GO",genes.source = "Bicluster")
-DotPlotPathway(example_object,genes.source = "Bicluster")
+object <- RunPathway(object, N.bicluster = c(1, 2), species = "Human",
+                     database = "GO", genes.source = "Bicluster")
+DotPlotPathway(object, genes.source = "Bicluster")
 ```
-<img src="https://user-images.githubusercontent.com/26455910/103785140-d9dc8380-5008-11eb-89f7-dec559d5392e.png" alt="DotPlotPathway">
+<img src="man/figures/pathway_dotplot.png" alt="DotPlotPathway" width="650">
 
-### Heatmap shows relations between any two biclusters (1th and 15th bicluster). 
+### Heatmap shows relations between any two biclusters (here biclusters 1 and 2).
 ```{r bicluster_heatmap, eval=TRUE, echo =TRUE}
-PlotHeatmap(example_object,N.bicluster = c(1, 20),show.clusters = TRUE,show.annotation=TRUE)
+PlotHeatmap(object, N.bicluster = c(1, 2), show.clusters = TRUE, show.annotation = TRUE)
 ```
-<img src="https://user-images.githubusercontent.com/26455910/103785345-1314f380-5009-11eb-9eee-d44639f7ab45.png" alt="PlotHeatmap">
+<img src="man/figures/qubic2_heatmap.png" alt="PlotHeatmap" width="650">
 
-### Co-expression network shows gene correlation relations in one select FGM. 
+### Co-expression network shows gene correlation relations in selected FGMs.
 ```{r bicluster_network_module, eval=TRUE, echo =TRUE}
-PlotModuleNetwork(example_object,N.bicluster = 3,method = "spearman",
-                  cutoff.neg = -0.5,
-                  cutoff.pos = 0.5,
+PlotModuleNetwork(object, N.bicluster = c(1, 2), method = "spearman",
+                  cutoff.neg = -0.8,
+                  cutoff.pos = 0.8,
                   layout = "circle",
                   node.label = TRUE,
-                  node.col = "black",
-                  node.label.cex = 10)
-
+                  node.col = "orange",
+                  node.label.cex = 1)
 ```
-<img src="https://user-images.githubusercontent.com/26455910/103785450-32138580-5009-11eb-8f70-8310027b26b8.png" alt="PlotModuleNetwork">
+<img src="man/figures/module_network.png" alt="PlotModuleNetwork" width="650">
 
 ## 5.1 cell clustering results
 ### Visualize cell clustering results
 ```{r cell_clustering_umap1, eval=TRUE, echo =TRUE}
-# cell clustering results based on Seurat clustering method 
-PlotDimension(example_object,  reduction = "umap",idents = "Seurat_r_0.8_k_20")
+# cell clustering results based on Seurat clustering method
+PlotDimension(object, reduction = "umap", idents = "Seurat_r_0.6_k_20")
 ```
-<img src="https://user-images.githubusercontent.com/26455910/103785696-86b70080-5009-11eb-9b58-aed94deb1a9a.png" alt="cell_clustering_umap1">
+<img src="man/figures/umap_seurat.png" alt="cell_clustering_umap_seurat" width="650">
 
 ```{r cell_clustering_umap2, eval=TRUE, echo =TRUE}
-# cell clustering results based on MCL clustering method 
-PlotDimension(example_object, reduction = "umap",idents = "MC_Label")
+# cell clustering results based on MCL clustering method
+PlotDimension(object, reduction = "umap", idents = "MC_Label")
 ```
-<img src="https://user-images.githubusercontent.com/26455910/103785902-bf56da00-5009-11eb-8010-192eb7d73268.png" alt="cell_clustering_umap2">
+<img src="man/figures/umap_mc.png" alt="cell_clustering_umap_mcl" width="650">
 
 ### Find global marker based on Seurat method 
 ```{r cell_clustering_globalmarker, eval=TRUE, echo =TRUE}
-global_marker <- FindGlobalMarkers(example_object,idents = "Seurat_r_0.8_k_20")
-PlotMarkerHeatmap(Globalmarkers = global_marker,object = example_object,idents ="Seurat_r_0.8_k_20")
+global_marker <- FindGlobalMarkers(object, idents = "Seurat_r_0.6_k_20")
+PlotMarkerHeatmap(Globalmarkers = global_marker, object = object,
+                  idents = "Seurat_r_0.6_k_20", top.gene = 20)
 ```
-<img src="https://user-images.githubusercontent.com/26455910/103786020-ea412e00-5009-11eb-9311-050a95d2a625.png" alt="PlotMarkerHeatmap">
+<img src="man/figures/marker_heatmap.png" alt="PlotMarkerHeatmap" width="650">
