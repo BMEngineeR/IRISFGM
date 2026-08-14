@@ -8,9 +8,9 @@
 \usage{
 FindMarker(object, ...)
 
-.findMarker(object, SimpleResult = TRUE, FDR = 0.05)
+.findMarker(object, SimpleResult = TRUE, FDR = 0.05, method = "wilcox")
 
-\S4method{FindMarker}{IRISFGM}(object, SimpleResult = TRUE, FDR = 0.05)
+\S4method{FindMarker}{IRISFGM}(object, SimpleResult = TRUE, FDR = 0.05, method = "wilcox")
 }
 \arguments{
 \item{object}{input IRISFGM object}
@@ -20,15 +20,20 @@ FindMarker(object, ...)
 \item{SimpleResult}{marker gene only output log fold change (LFC), p-value, and adjusted p-value.}
 
 \item{FDR}{a number to specify the threshold of FDR, default by 0.05}
+
+\item{method}{"wilcox" (default, from-scratch built-in) or "DEsingle"
+(requires the optional DEsingle package).}
 }
 \value{
-It will return differentially expressed gene based on DEsingle method.
+It will return differentially expressed genes.
 }
 \description{
 FindMarker
 
-Find marker based on DEsingle method
-Find marker based on DEsingle method
+Find marker genes between two groups
+Find marker genes between two groups using a built-in Wilcoxon rank-sum
+test (no external dependency). If the optional package DEsingle is
+installed, it can be used instead via method = "DEsingle".
 }
 \examples{
 data(example_object)

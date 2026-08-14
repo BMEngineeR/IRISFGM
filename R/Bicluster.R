@@ -155,6 +155,7 @@ setMethod("RunDiscretization", "IRISFGM", .runDiscretization)
     if (DiscretizationModel != "LTMG" && DiscretizationModel != "Quantile") {
         stop("please select either LTMG or Quantile")
     }
+    t0 <- proc.time()[["elapsed"]]
     if (DiscretizationModel == "LTMG") {
         .runBiclusterBaseOnLTMG(object = object, OpenDual = OpenDual, Extension = Extension, NumBlockOutput = NumBlockOutput, BlockOverlap = BlockOverlap, 
                                 BlockCellMin = BlockCellMin)
@@ -165,8 +166,11 @@ setMethod("RunDiscretization", "IRISFGM", .runDiscretization)
     }
     object <- .getBlock(object = object, keyword = "Conds")
     object <- .getBlock(object = object, keyword = "Genes")
+    # record wall time so RunBiclusterSuite can report it alongside the
+    # other methods in SummarizeBiclusterSuite
+    attr(object@BiCluster@CoReg_gene, "runtime") <- proc.time()[["elapsed"]] - t0
     return(object)
-    
+
 }
 #' @export
 #' @rdname RunBicluster

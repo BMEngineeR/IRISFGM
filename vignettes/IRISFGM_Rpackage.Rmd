@@ -57,20 +57,23 @@ The computational frame is constructed under the S4 data structure in R. The str
 # Requirements
 ## Environment
 
-We recommend user to install IRIS-FGM on large memory (32GB) based linux operation system if user aims at analyzing bicluster-based co-expression analysis; if user aims at analyzing data by quick mode, we recommend to install IRIS-FGM on small memeory (8GB) based Windows or linux operation system; IRIS-FGM does not support MAC. 
-We will assum you have the following installed:
+We recommend installing IRIS-FGM on a large memory (32GB) system if you aim at bicluster-based co-expression analysis on full-size datasets; for quick mode or the bundled demo data a small memory (8GB) machine is enough. As of v2.0, IRIS-FGM runs on Linux, Windows, and macOS (including Apple Silicon).
+We will assume you have the following installed:
 
-* R (equal or greater than 3.5)
+* R (equal or greater than 4.1)
 
 Pre-install packge
 ```{r pre_install, eval = FALSE}
 if(!requireNamespace("BiocManager", quietly = TRUE))
     install.packages("BiocManager")
 # install from bioconductor
-BiocManager::install(c('org.Mm.eg.db','multtest', 'org.Hs.eg.db','clusterProfiler','DEsingle', 'DrImpute', 'scater', 'scran'))
+# Optional packages (only needed for pathway enrichment, DEsingle DE testing,
+# DrImpute imputation, or scran normalization; the core pipeline runs without them):
+BiocManager::install(c('org.Mm.eg.db', 'org.Hs.eg.db', 'clusterProfiler', 'DEsingle', 'DrImpute', 'scater', 'scran'))
 # install from cran
 chooseCRANmirror()
-BiocManager::install(c('devtools', 'AdaptGauss', "pheatmap", 'mixtools','MCL', 'anocva', "Polychrome", 'qgraph','Rtools','ggpubr',"ggraph", "Seurat"))
+# Core dependencies (installed automatically with the package):
+install.packages(c('pheatmap', 'mixtools', 'igraph', 'ggplot2', 'Seurat'))
 
 ```
 
@@ -222,6 +225,28 @@ object <- CalBinaryMultiSignal(object)
 (The default parameters in IRIS-FGM are BlockCellMin=15, BlockOverlap=0.7,
 Extension=0.90, NumBlockOutput=100 you may use other parameters as you like, just specify them in the argument)
 
+## Multi-algorithm biclustering suite (new in v2.0)
+
+Besides the native QUBIC2 algorithm, IRIS-FGM v2.0 ships five classical
+biclustering algorithms implemented from scratch in base R (no extra
+dependencies): Cheng & Church (CC), the Iterative Signature Algorithm (ISA),
+spectral (checkerboard) biclustering, Bimax-style dense binary biclustering,
+and a simplified plaid model. All methods share one result format, so they
+can be compared directly:
+
+```{r bicluster_suite, eval=TRUE, echo=TRUE}
+object <- RunBiclusterSuite(object,
+                            methods = c("CC", "ISA", "Spectral", "Bimax", "Plaid"),
+                            n.biclusters = 5)
+# comparison table across methods (QUBIC2 results are included automatically
+# when RunBicluster has been executed)
+SummarizeBiclusterSuite(object)
+```
+
+```{r bicluster_suite_plot, eval=TRUE, echo=TRUE}
+# inspect the strongest Cheng & Church bicluster
+PlotBiclusterSuite(object, method = "CC", N.bicluster = 1)
+```
 
 # 4. Cell clustering
 

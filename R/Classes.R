@@ -9,7 +9,7 @@ setClass("DimReduce", slots = c(PCA = "ANY", UMAP = "ANY", TSNE = "ANY"))
 #' @slot block ANY.
 #' @slot CoReg_gene ANY.
 #' @slot CoCond_cell ANY.
-setClass("Bicluster", slots = c(CoReg_gene = "ANY", CoCond_cell = "ANY", MarkerGene = "ANY", PathwayFromMC = "ANY", PathwayFromModule = "ANY"))
+setClass("Bicluster", slots = c(CoReg_gene = "ANY", CoCond_cell = "ANY", MarkerGene = "ANY", PathwayFromMC = "ANY", PathwayFromModule = "ANY", Suite = "ANY"))
 # create LTMG object
 #'
 #' @slot LTMG_discrete matrix.
