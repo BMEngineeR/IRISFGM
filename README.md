@@ -1,13 +1,63 @@
 # IRIS-FGM
-IRIS-FGM has been accepted by Bioconductor.
+
+[![R-CMD-check](https://github.com/BMEngineeR/IRISFGM/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/BMEngineeR/IRISFGM/actions/workflows/R-CMD-check.yaml)
+[![GitHub release](https://img.shields.io/github/v/release/BMEngineeR/IRISFGM)](https://github.com/BMEngineeR/IRISFGM/releases)
+[![License: GPL-2](https://img.shields.io/badge/license-GPL--2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)
+[![R >= 4.1](https://img.shields.io/badge/R-%E2%89%A5%204.1-276DC3?logo=r)](https://cran.r-project.org/)
+
+The current version (2.0) is distributed from this GitHub repository; the
+original 1.x release was published on
+[Bioconductor](https://bioconductor.org/packages/IRISFGM/).
+
+## Quick start
+
+Install from GitHub (R >= 4.1):
+
+```r
+install.packages(c("BiocManager", "devtools"))
+options(repos = BiocManager::repositories())   # so Bioconductor deps resolve
+devtools::install_github("BMEngineeR/IRISFGM")
+```
+
+Or install the released, pre-checked source tarball:
+
+```r
+install.packages("https://github.com/BMEngineeR/IRISFGM/releases/download/v2.0.0/IRISFGM_2.0.0.tar.gz",
+                 repos = NULL, type = "source")
+```
+
+Then run a minimal analysis on the bundled Yan et al. scRNA-seq data —
+QUBIC2 biclustering plus the five-algorithm suite (run from a writable
+directory; QUBIC2 writes temporary files into the working directory):
+
+```r
+library(IRISFGM)
+data("example_object")                                   # Yan et al., 970 genes x 90 cells
+
+object <- CreateIRISFGMObject(example_object@Raw_count)  # create object
+object <- AddMeta(object)                                # QC metadata
+object <- ProcessData(object, normalization = "cpm")     # normalize
+object <- RunLTMG(object, Gene_use = "500")              # LTMG regulatory signal
+object <- CalBinaryMultiSignal(object)                   # discretize LTMG signal
+object <- RunBicluster(object, DiscretizationModel = "LTMG")   # QUBIC2 (native C++)
+
+object  <- RunBiclusterSuite(object)                     # CC / ISA / Spectral / Bimax / Plaid
+SummarizeBiclusterSuite(object)                          # cross-method comparison table
+PlotBiclusterSuite(object, method = "CC", N.bicluster = 1)     # inspect a block
+PlotHeatmap(object, N.bicluster = c(1, 2), show.annotation = TRUE)
+```
+
+The complete end-to-end pipeline (QC, clustering, UMAP, markers, plots):
+
+```r
+demo("scRNAseq_biclustering", package = "IRISFGM")
+```
 
 ## What's new in v2.0
 - **From-scratch multi-algorithm biclustering suite** (pure base R, no new dependencies): Cheng & Church (`BiclusterCC`), ISA (`BiclusterISA`), Spectral (`BiclusterSpectral`), Bimax (`BiclusterBimax`), and Plaid (`BiclusterPlaid`), with a unified interface — `RunBiclusterSuite()`, `SummarizeBiclusterSuite()` (cross-method comparison, including native QUBIC2 results), and `PlotBiclusterSuite()`.
 - **Much smaller dependency footprint**: Imports reduced from 30 to 14 packages. Small utilities (Markov clustering, spectral clustering, Gaussian intersection, Wilcoxon DE test, color palettes, plot arrangement) are re-implemented in base R; heavy optional packages (clusterProfiler, org.*.eg.db, DEsingle, DrImpute, scran/scater) moved to Suggests with runtime checks.
 - **Bug fixes**: fixed a segfault in the QUBIC2 C++ core caused by long file paths overflowing fixed-size buffers; fixed Seurat >= 5 compatibility (`ScaleData`/layers); modernized deprecated Matrix/igraph API calls.
 - **Runnable scRNA-seq demo**: `demo("scRNAseq_biclustering", package = "IRISFGM")` — full pipeline from raw counts to QUBIC2 + five-algorithm bicluster comparison, cell clustering, UMAP, and marker genes.
-
-<img src= "http://bioconductor.org/shields/availability/release/IRISFGM.svg"> <img src= "http://bioconductor.org/shields/build/release/bioc/IRISFGM.svg"> <img src= "http://bioconductor.org/shields/years-in-bioc/IRISFGM.svg">
 
 ---<span style="color:green;">I</span>ntegrative sc<span style="color: red;">R</span>NA-Seq <span style="color: red;">I</span>nterpretation <span style="color: red;">S</span>ystem for <span style="color: red;">F</span>unctional <span style="color: red;">G</span>ene <span style="color: red;">M</span>odule analysis
 
