@@ -94,11 +94,18 @@ When you perform co-expression analysis, it will output several intermediate fil
 
 # Installation
 
-For installation, simply type the following command in your R console, please select option 3 when R asks user to update packages:
+To install the latest version (2.0, with the multi-algorithm biclustering suite) from GitHub:
 
 ```{r install_IRISFGM, eval= FALSE}
-BiocManager::install("IRISFGM")
+devtools::install_github("BMEngineeR/IRISFGM")
+# or, the released pre-checked tarball:
+install.packages("https://github.com/BMEngineeR/IRISFGM/releases/download/v2.0.0/IRISFGM_2.0.0.tar.gz",
+                 repos = NULL, type = "source")
 ```
+
+The (older) Bioconductor release can be installed with
+`BiocManager::install("IRISFGM")`; please select option 3 when R asks to
+update packages.
 
 
 # Example dataset

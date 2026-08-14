@@ -44,7 +44,14 @@ BiocManager::install(c('org.Mm.eg.db', 'org.Hs.eg.db', 'clusterProfiler', 'DEsin
 3. Install IRISFGM from github:
 
 ```
-devtools::install_github("BMEngineeR/IRISFGM", ref="main")
+devtools::install_github("BMEngineeR/IRISFGM")
+```
+
+Or install the released, pre-checked source tarball (no vignette-build tooling needed):
+
+```
+install.packages("https://github.com/BMEngineeR/IRISFGM/releases/download/v2.0.0/IRISFGM_2.0.0.tar.gz",
+                 repos = NULL, type = "source")
 ```
 
 Now IRIS-FGM is successfully installed and ready for use. To see the whole
