@@ -14,16 +14,10 @@ NULL
 #' @return It will processdata by normalization and imputation.
 #' @name ProcessData
 #'
-#' @importFrom scater normalize logNormCounts
-#' @importFrom SingleCellExperiment SingleCellExperiment normcounts
-#' @importFrom scran quickCluster computeSumFactors
-#' @importFrom Seurat as.sparse
-#' @importFrom DrImpute DrImpute
 #' @import methods
 #' @import grDevices
 #' @import graphics
 #' @import utils
-#' @import knitr
 #' @examples  
 #' data("example_object")
 #' example_object <- ProcessData(example_object,
@@ -43,11 +37,19 @@ NULL
         if (grepl("cpm", ignore.case = TRUE, normalization)) {
             my.normalized.data <- (Input/colSums(Input)) * library.size
         } else if (grepl("scran", ignore.case = TRUE, normalization)) {
-            sce <- SingleCellExperiment(assays = list(counts = Input))
-            clusters <- quickCluster(sce, min.size = floor(ncol(Input)/3))
-            sce <- computeSumFactors(sce, clusters = clusters)
+            if (!requireNamespace("scran", quietly = TRUE) ||
+                !requireNamespace("scater", quietly = TRUE) ||
+                !requireNamespace("SingleCellExperiment", quietly = TRUE)) {
+                stop("scran normalization requires the optional packages ",
+                     "'scran', 'scater' and 'SingleCellExperiment'. ",
+                     "Install them via BiocManager::install(), ",
+                     "or use normalization = 'cpm' (no extra dependencies).")
+            }
+            sce <- SingleCellExperiment::SingleCellExperiment(assays = list(counts = Input))
+            clusters <- scran::quickCluster(sce, min.size = floor(ncol(Input)/3))
+            sce <- scran::computeSumFactors(sce, clusters = clusters)
             sce <- scater::logNormCounts(sce, log = FALSE)
-            my.normalized.data <- normcounts(sce)
+            my.normalized.data <- SingleCellExperiment::normcounts(sce)
         }
     } else {
         my.normalized.data <- Input
@@ -56,7 +58,11 @@ NULL
     
     ## imputation#################################
     if (IsImputation == TRUE) {
-        my.imputated.data <- DrImpute(as.matrix(my.normalized.data), dists = "spearman")
+        if (!requireNamespace("DrImpute", quietly = TRUE)) {
+            stop("Imputation requires the optional package 'DrImpute'. ",
+                 "Install it or set IsImputation = FALSE.")
+        }
+        my.imputated.data <- DrImpute::DrImpute(as.matrix(my.normalized.data), dists = "spearman")
     } else {
         my.imputated.data <- my.normalized.data
     }

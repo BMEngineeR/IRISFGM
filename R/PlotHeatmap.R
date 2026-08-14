@@ -13,7 +13,7 @@ NULL
 #' @return It will generate a heatmap based on selected two FGMs.
 #' @name PlotHeatmap
 #' @import pheatmap
-#' @import Polychrome RColorBrewer
+#' @import RColorBrewer
 #' @examples 
 #' data(example_object)
 #' PlotHeatmap(example_object,
@@ -120,7 +120,7 @@ NULL
             if (length(tmp.col.name) <= 8 ){
                 tmp.color <- brewer.pal(n = length(tmp.col.name), name = "Dark2")  
             }  else {
-                tmp.color <- Polychrome::palette36.colors(n =length(tmp.col.name))
+                tmp.color <- QualitativeColors(length(tmp.col.name))
             } 
         }
        

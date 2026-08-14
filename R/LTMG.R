@@ -26,8 +26,8 @@ Global_Zcut <- function(MAT) {
     tryCatch({
         #set.seed(seed)
         MIN_fit = normalmixEM(log(VEC), k = 2)
-        INTER <- Intersect2Mixtures(Mean1 = MIN_fit$mu[1], SD1 = MIN_fit$sigma[1], Weight1 = MIN_fit$lambda[1], Mean2 = MIN_fit$mu[2], SD2 = MIN_fit$sigma[2], 
-                                    Weight2 = MIN_fit$lambda[2])
+        INTER <- Intersect2Gaussians(Mean1 = MIN_fit$mu[1], SD1 = MIN_fit$sigma[1], Weight1 = MIN_fit$lambda[1], Mean2 = MIN_fit$mu[2], SD2 = MIN_fit$sigma[2],
+                                     Weight2 = MIN_fit$lambda[2])
         Zcut_univ <- INTER$CutX
     }, error = function(e) {
     })
@@ -317,7 +317,6 @@ LTMG <- function(VEC, Zcut_G, k = 5) {
 #'
 #' @name RunLTMG
 #' @return it will reture a LTMG signal matrix
-#' @importFrom AdaptGauss Intersect2Mixtures
 #' @importFrom mixtools normalmixEM
 #' @import stats
 #' @examples # If you want to explore DEG, we recommend you should use top 2000 highly variant gene. 

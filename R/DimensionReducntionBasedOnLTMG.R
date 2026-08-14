@@ -28,14 +28,22 @@ NULL
 .runDimensionReduction <- function(object, mat.source = c("LTMG", "UMImatrix"), reduction = "umap", dims = seq_len(15), perplexity = 15, seed = 1) {
     if (mat.source == "LTMG") {
         Tmp.seurat <- CreateSeuratObject(object@LTMG@LTMG_discrete)
-        Tmp.seurat <- ScaleData(Tmp.seurat)
+        # the LTMG signal matrix is already discretized; scale it directly
+        # (Seurat >= 5 requires naming the layer since NormalizeData was not run)
+        Tmp.seurat <- ScaleData(Tmp.seurat, layer = "counts")
     } else if (mat.source == "UMImatrix") {
         Tmp.seurat <- CreateSeuratObject(object@Processed_count)
         Tmp.seurat <- FindVariableFeatures(Tmp.seurat, selection.method = "vst", nfeatures = ceiling(15*sqrt(nrow(Tmp.seurat))))
-        Tmp.seurat <- ScaleData(Tmp.seurat)
+        # scale all features (not only variable ones) because RunPCA below is
+        # called on every gene in the assay
+        Tmp.seurat <- ScaleData(Tmp.seurat, layer = "counts", features = rownames(Tmp.seurat))
     } else {
         stop("please select either LTMG or UMImatrix as input matrix")
     }
+    # Seurat v3 treated an un-normalized 'data' slot as identical to counts;
+    # Seurat >= 5 keeps layers separate, so restore that behavior explicitly
+    # for downstream functions (e.g. FindAllMarkers) that read the data layer.
+    SeuratObject::LayerData(Tmp.seurat, layer = "data") <- SeuratObject::LayerData(Tmp.seurat, layer = "counts")
     Tmp.seurat <- suppressMessages(RunPCA(Tmp.seurat, features = rownames(Tmp.seurat@assays$RNA)))
     object@LTMG@DimReduce@PCA <- Tmp.seurat@reductions$pca@cell.embeddings
     if (grepl("tsne", reduction, ignore.case = TRUE) || grepl("umap", reduction, ignore.case = TRUE)) {

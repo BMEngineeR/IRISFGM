@@ -49,7 +49,6 @@ globalVariables(c("RNA_count.name","RNA_count","Feature_number.name","Feature_nu
 #' 
 #' This function can plot figure based on numebr total count information and this step is for the quality control. we shoud exclude extreme value in data.
 #' @import ggplot2
-#' @importFrom  ggpubr ggarrange
 #' @param object input IRIS-FGM object
 #' @name PlotMeta
 #' @return It will generate two violin plots regarding number of RNA count and identified gene number.
@@ -74,8 +73,7 @@ globalVariables(c("RNA_count.name","RNA_count","Feature_number.name","Feature_nu
         labs(x = NULL) + ggtitle("RNA_count")
     p.2 <- ggplot(data = my.data, aes(x = Feature_number.name, y = Feature_number)) + geom_violin(trim = FALSE, color = "#E69F00", fill = "#E69F00") + geom_jitter(shape = 16) + 
         labs(x = NULL) + ggtitle("Feature_number")
-    combine.p <- ggpubr::ggarrange(p.1, p.2, ncol = 2)
-    print(combine.p)
+    ArrangePlots(p.1, p.2, ncol = 2)
 }
 
 #' @rdname PlotMeta

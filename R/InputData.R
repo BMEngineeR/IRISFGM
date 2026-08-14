@@ -37,7 +37,7 @@ ReadFrom10X_h5 <- function(input = NULL, use.names = TRUE, unique.features = TRU
         shp <- infile[[paste0(genome, "/shape")]]
         features <- infile[[paste0(genome, "/", feature_slot)]][]
         barcodes <- infile[[paste0(genome, "/barcodes")]]
-        sparse.mat <- sparseMatrix(i = indices[] + 1, p = indptr[], x = as.numeric(x = counts[]), dims = shp[], giveCsparse = FALSE)
+        sparse.mat <- sparseMatrix(i = indices[] + 1, p = indptr[], x = as.numeric(x = counts[]), dims = shp[], repr = "T")
         if (unique.features) {
             features <- make.unique(names = features)
         }
