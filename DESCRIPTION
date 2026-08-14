@@ -41,6 +41,7 @@ Depends:
 Suggests:
     knitr,
     rmarkdown,
+    BiocStyle,
     clusterProfiler,
     org.Hs.eg.db,
     org.Mm.eg.db,
